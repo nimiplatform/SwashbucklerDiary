@@ -1,0 +1,125 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+  --sd-bg: #f6f3ec;
+  --sd-bg-elevated: #fdfcf9;
+  --sd-surface: #fffefb;
+  --sd-surface-subtle: #efeae0;
+  --sd-border: #e3dcd0;
+  --sd-border-strong: #cfc5b4;
+  --sd-text: #1f1b16;
+  --sd-text-muted: #696054;
+  --sd-accent: #9a4a2e;
+  --sd-accent-hover: #7f3a22;
+  --sd-accent-soft: #f6e7df;
+  --sd-sage: #386655;
+  --sd-sage-soft: #e3efe9;
+  --sd-danger: #b83232;
+  --sd-danger-soft: #fde8e8;
+  --sd-heat-0: #ebe5da;
+  --sd-heat-1: #d8c6b4;
+  --sd-heat-2: #c59b7c;
+  --sd-heat-3: #b0704e;
+  --sd-heat-4: #8c4428;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --sd-bg: #141210;
+    --sd-bg-elevated: #1c1916;
+    --sd-surface: #201d19;
+    --sd-surface-subtle: #2a2621;
+    --sd-border: #353029;
+    --sd-border-strong: #4a4339;
+    --sd-text: #f2ece2;
+    --sd-text-muted: #a69c8e;
+    --sd-accent: #d9825b;
+    --sd-accent-hover: #e59672;
+    --sd-accent-soft: #3a261c;
+    --sd-sage: #6eb398;
+    --sd-sage-soft: #1c3129;
+    --sd-danger: #f07575;
+    --sd-danger-soft: #3a1d1f;
+    --sd-heat-0: #2a2621;
+    --sd-heat-1: #4a3529;
+    --sd-heat-2: #724a35;
+    --sd-heat-3: #a46444;
+    --sd-heat-4: #d9825b;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --sd-bg: #141210;
+  --sd-bg-elevated: #1c1916;
+  --sd-surface: #201d19;
+  --sd-surface-subtle: #2a2621;
+  --sd-border: #353029;
+  --sd-border-strong: #4a4339;
+  --sd-text: #f2ece2;
+  --sd-text-muted: #a69c8e;
+  --sd-accent: #d9825b;
+  --sd-accent-hover: #e59672;
+  --sd-accent-soft: #3a261c;
+  --sd-sage: #6eb398;
+  --sd-sage-soft: #1c3129;
+  --sd-danger: #f07575;
+  --sd-danger-soft: #3a1d1f;
+  --sd-heat-0: #2a2621;
+  --sd-heat-1: #4a3529;
+  --sd-heat-2: #724a35;
+  --sd-heat-3: #a46444;
+  --sd-heat-4: #d9825b;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: var(--sd-bg);
+  color: var(--sd-text);
+  font-family:
+    'Inter',
+    -apple-system,
+    BlinkMacSystemFont,
+    'PingFang SC',
+    'Hiragino Sans GB',
+    'Microsoft YaHei',
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-serif-diary {
+  font-family:
+    'Georgia',
+    'Songti SC',
+    'Noto Serif SC',
+    'STSong',
+    'Times New Roman',
+    serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.privacy-blur-text {
+  filter: blur(5px);
+  user-select: none;
+  transition: filter 180ms ease;
+}
+
+.group:hover .privacy-blur-text {
+  filter: blur(2px);
+}

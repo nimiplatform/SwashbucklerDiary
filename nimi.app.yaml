@@ -1,0 +1,57 @@
+schema_version: 2
+app_id: io.github.nimiplatform.swashbuckler-diary
+profile: standalone
+manifest_role: submitted-input
+carriers:
+  - managed-web
+  - web
+public_slug: swashbuckler-diary
+routing_mode: spa
+surface_tone: auto
+access_mode: guest-preview
+locales:
+  en:
+    display_name: Swashbuckler Diary
+    summary: Privacy-first local life diary with Markdown journaling, mood and weather tracking, calendar heatmap, On This Day flashbacks, local JSON/Markdown backups, and strictly on-device Nimi AI reflection.
+  zh:
+    display_name: 侠客日记
+    summary: 隐私优先的本地生活日记本，支持 Markdown 写作、心情与天气记录、日历与热力图、历史上的今天回顾、本地 JSON/Markdown 备份，以及严格限本机运行的 Nimi AI 沉思伴侣。
+app_access:
+  - runtime.consume
+ai_slots:
+  - slot_id: reflector
+    capability_contract: text.generate
+    label: Local Reflection Companion
+    description: Strictly on-device journaling companion for gentle writing prompts, weekly mood and gratitude synthesis, and emotional pattern reflections grounded in selected diary entries.
+    required: true
+    local_only: true
+    allowed_routes:
+      - local
+remote_access:
+  mode: direct
+storage_policy:
+  kind: nimi-mediated-default
+build:
+  output_dir: dist/renderer
+  build_command: pnpm run build
+  test_command: pnpm run test:app
+  targets:
+    desktop-universal:
+      payload_path: dist/renderer
+      runtime_entry: payload/index.html
+      build_command: pnpm run build
+    web:
+      payload_path: dist-web
+      runtime_entry: payload/index.html
+      build_command: pnpm run build:web
+local_development:
+  electron:
+    renderer_origin: http://127.0.0.1:4450
+  web:
+    command: pnpm run dev:web
+    local_port: 4450
+metadata:
+  icon: assets/icon.png
+  author: Yu-Core and SwashbucklerDiary contributors; Nimi adaptation contributors
+  homepage_url: https://github.com/nimiplatform/SwashbucklerDiary
+  support_url: https://github.com/nimiplatform/SwashbucklerDiary/issues
