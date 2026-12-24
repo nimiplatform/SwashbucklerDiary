@@ -33,4 +33,4 @@ AI routing is managed by Nimi Center on your Nimi PC. Swashbuckler Diary never a
 
 - Adapted Nimi fork: https://github.com/nimiplatform/SwashbucklerDiary
 - Upstream SwashbucklerDiary project (AGPL-3.0): https://github.com/Yu-Core/SwashbucklerDiary
-- Issue tracker and support: https://github.com/nimiplatform/SwashbucklerDiary/issues
+- Issue tracker and support: [Nimi Issues](https://github.com/nimiplatform/nimi/issues)

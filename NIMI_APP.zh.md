@@ -33,4 +33,4 @@
 
 - Nimi 适配仓库：https://github.com/nimiplatform/SwashbucklerDiary
 - 上游侠客日记项目（AGPL-3.0）：https://github.com/Yu-Core/SwashbucklerDiary
-- 问题反馈与支持：https://github.com/nimiplatform/SwashbucklerDiary/issues
+- 问题反馈与支持：[Nimi Issues](https://github.com/nimiplatform/nimi/issues)
