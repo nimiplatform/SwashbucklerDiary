@@ -160,6 +160,7 @@ export function LocalReflectionDrawer({
     try {
       const result = await streamLocalReflectionTurn({
         feature: modeMeta.feature,
+        locale,
         messages,
         signal: controller.signal,
         onDelta: (_chunk, fullText) => {
@@ -167,8 +168,9 @@ export function LocalReflectionDrawer({
         },
       });
 
+      if (abortRef.current !== controller) return;
       if (result.status === 'connection-required') {
-        // Nimi Center handles local model / connection guidance without redundant app banners.
+        // Nimi Center handles model / connection guidance without redundant app banners.
         return;
       }
       if (result.status === 'failed') {
@@ -177,8 +179,8 @@ export function LocalReflectionDrawer({
     } finally {
       if (abortRef.current === controller) {
         abortRef.current = null;
+        setIsStreaming(false);
       }
-      setIsStreaming(false);
     }
   };
 
@@ -245,6 +247,7 @@ export function LocalReflectionDrawer({
                 key={key}
                 type="button"
                 data-testid={`swash-reflection-mode-${key}`}
+                disabled={isStreaming}
                 onClick={() => {
                   setMode(key);
                   setErrorMessage(null);
@@ -264,7 +267,7 @@ export function LocalReflectionDrawer({
 
         {/* Scrollable Body */}
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
-          {/* Calm Local-Only Privacy Explanation */}
+          {/* Reflection privacy */}
           <div className="flex gap-2.5 rounded-xl border border-[var(--sd-sage)]/30 bg-[var(--sd-sage-soft)]/65 p-3.5 text-xs leading-relaxed text-[var(--sd-text)]">
             <ShieldCheck
               className="mt-0.5 h-4 w-4 shrink-0 text-[var(--sd-sage)]"
@@ -300,6 +303,7 @@ export function LocalReflectionDrawer({
                   key={id}
                   type="button"
                   data-testid={`swash-reflection-scope-${id}`}
+                  disabled={isStreaming}
                   onClick={() => setScopePreset(id)}
                   className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
                     scopePreset === id
@@ -325,6 +329,7 @@ export function LocalReflectionDrawer({
                       <input
                         type="checkbox"
                         checked={checked}
+                        disabled={isStreaming}
                         onChange={() => toggleCustomEntry(entry.id)}
                       />
                       <span className="tabular-nums text-[var(--sd-text-muted)]">
@@ -375,6 +380,7 @@ export function LocalReflectionDrawer({
               data-testid="swash-reflection-focus"
               rows={2}
               value={focus}
+              disabled={isStreaming}
               onChange={(e) => setFocus(e.target.value)}
               placeholder={modeMeta.placeholder}
               className="w-full rounded-xl border border-[var(--sd-border)] bg-[var(--sd-bg)] p-3 text-sm text-[var(--sd-text)] outline-none focus:border-[var(--sd-accent)]"

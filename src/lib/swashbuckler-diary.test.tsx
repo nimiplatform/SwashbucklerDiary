@@ -242,11 +242,88 @@ describe('SwashbucklerDiary domain math & CRUD', () => {
   });
 });
 
-describe('Local-only reflection adapter & prompt builder', () => {
+const localAIConfig = {
+  get: vi.fn().mockResolvedValue({
+    revision: '1',
+    effectiveSelections: [
+      { capabilityContract: 'text.generate', state: 'ready', resource: { oneofKind: 'local' } },
+    ],
+  }),
+};
+
+describe('Reflection adapter & prompt builder', () => {
   beforeEach(() => {
     mockRequireNimiRuntime.mockReset();
     mockGetNimiShell.mockReset();
     mockWaitForNimiShell.mockReset();
+  });
+
+  it('requires fresh cloud consent and binds each confirmed request to its revision', async () => {
+    const controller = new AbortController();
+    const selection = {
+      state: 'ready',
+      capabilityContract: 'text.generate',
+      resource: {
+        oneofKind: 'cloud',
+        cloud: {
+          connector: { provider: 'provider-a', label: 'My endpoint' },
+          target: { target: { modelId: 'model-a' } },
+        },
+      },
+    };
+    const get = vi.fn().mockResolvedValue({
+      revision: '3',
+      effectiveSelections: [selection],
+    });
+    const streamTurn = vi.fn().mockResolvedValue({
+      cancel: vi.fn(),
+      async *[Symbol.asyncIterator]() { yield { type: 'completed' }; },
+    });
+    const runtime = {
+      ok: true,
+      scope: {
+        signal: controller.signal,
+        client: { aiConfig: { get }, ai: { text: { streamTurn } } },
+      },
+    };
+    mockRequireNimiRuntime.mockResolvedValue(runtime);
+    const run = () => streamLocalReflectionTurn({
+      locale: 'zh',
+      feature: 'Test',
+      messages: [{ role: 'user', text: 'A private note' }],
+      onDelta: vi.fn(),
+    });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+    try {
+      get.mockResolvedValueOnce({
+        revision: '2',
+        effectiveSelections: [{ ...selection, state: 'blocked' }],
+      });
+      expect((await run()).status).toBe('failed');
+      expect(confirm).not.toHaveBeenCalled();
+      expect((await run()).status).toBe('canceled');
+      expect(streamTurn).not.toHaveBeenCalled();
+      expect(confirm).toHaveBeenCalledWith(expect.stringContaining('日记'));
+      expect(confirm).toHaveBeenCalledWith(expect.stringContaining('provider-a (My endpoint) · model-a'));
+      expect((await run()).status).toBe('completed');
+      expect(confirm).toHaveBeenCalledTimes(2);
+      expect(get).toHaveBeenCalledWith({ slotId: 'reflector' });
+      expect(streamTurn.mock.calls[0][0].selection).toEqual({
+        slotId: 'reflector',
+        expectedRevision: '3',
+      });
+      expect(streamTurn.mock.calls[0][0].routePolicy).toBeUndefined();
+
+      get.mockImplementationOnce(async () => {
+        controller.abort();
+        return { revision: '4', effectiveSelections: [selection] };
+      });
+      expect((await run()).status).toBe('canceled');
+      expect(confirm).toHaveBeenCalledTimes(2);
+      expect(streamTurn).toHaveBeenCalledTimes(1);
+    } finally {
+      confirm.mockRestore();
+    }
   });
 
   it('builds grounded, non-clinical reflection prompts in EN and ZH', () => {
@@ -272,6 +349,7 @@ describe('Local-only reflection adapter & prompt builder', () => {
     });
 
     const notConnected = await streamLocalReflectionTurn({
+      locale: 'en',
       feature: 'Gentle journaling prompts',
       messages: [{ role: 'user', text: 'Hello' }],
       onDelta: vi.fn(),
@@ -296,12 +374,13 @@ describe('Local-only reflection adapter & prompt builder', () => {
       ok: true,
       scope: {
         signal: scopeController.signal,
-        client: { ai: { text: { streamTurn: streamTurnSpy } } },
+        client: { aiConfig: localAIConfig, ai: { text: { streamTurn: streamTurnSpy } } },
       },
     });
 
     const deltas: string[] = [];
     const res = await streamLocalReflectionTurn({
+      locale: 'en',
       feature: 'Gentle journaling prompts',
       messages: [{ role: 'user', text: 'Reflect' }],
       onDelta: (_chunk, full) => deltas.push(full),
@@ -310,7 +389,7 @@ describe('Local-only reflection adapter & prompt builder', () => {
     expect(res).toEqual({ status: 'completed', text: 'Quiet reflection.' });
     expect(deltas).toEqual(['Quiet ', 'Quiet reflection.']);
     expect(streamTurnSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ selection: { slotId: 'reflector' } }),
+      expect.objectContaining({ selection: { slotId: 'reflector', expectedRevision: '1' }, routePolicy: 'local-only' }),
     );
   });
 
@@ -342,11 +421,12 @@ describe('Local-only reflection adapter & prompt builder', () => {
       ok: true,
       scope: {
         signal: scopeController.signal,
-        client: { ai: { text: { streamTurn: vi.fn().mockResolvedValue(mockStream) } } },
+        client: { aiConfig: localAIConfig, ai: { text: { streamTurn: vi.fn().mockResolvedValue(mockStream) } } },
       },
     });
 
     const promise = streamLocalReflectionTurn({
+      locale: 'en',
       feature: 'Emotional pattern reflection',
       messages: [{ role: 'user', text: 'Reflect' }],
       signal: callerController.signal,
@@ -383,7 +463,7 @@ describe('SwashbucklerDiary UI integration, <nimi-model-pill> placement & transi
     fakeShell = null;
   });
 
-  it('opens immediately in guest-preview with zero login walls, zero cold-load runtime calls, and mounts <nimi-model-pill> ONLY inside Local Reflection drawer', async () => {
+  it('opens immediately in guest-preview with zero login walls, zero cold-load runtime calls, and mounts <nimi-model-pill> ONLY inside AI Reflection drawer', async () => {
     render(<App />);
 
     // Cold launch renders starter diary entries directly
@@ -394,7 +474,7 @@ describe('SwashbucklerDiary UI integration, <nimi-model-pill> placement & transi
     expect(mockRequireNimiRuntime).not.toHaveBeenCalled();
     expect(document.querySelector('nimi-model-pill')).toBeNull();
 
-    // Open on-demand Local Reflection drawer -> model pill mounts inside drawer ONLY
+    // Open on-demand AI Reflection drawer -> model pill mounts inside drawer ONLY
     fireEvent.click(screen.getByTestId('swash-reflect-open-btn'));
     const drawer = screen.getByTestId('swash-reflection-drawer');
     expect(drawer).toBeInTheDocument();
@@ -424,7 +504,7 @@ describe('SwashbucklerDiary UI integration, <nimi-model-pill> placement & transi
       ok: true,
       scope: {
         signal: scopeController.signal,
-        client: { ai: { text: { streamTurn: vi.fn().mockResolvedValue(slowStream) } } },
+        client: { aiConfig: localAIConfig, ai: { text: { streamTurn: vi.fn().mockResolvedValue(slowStream) } } },
       },
     });
 
@@ -457,7 +537,7 @@ describe('SwashbucklerDiary UI integration, <nimi-model-pill> placement & transi
     expect(savedStore.entries.some((e) => e.title === 'Lantern Walk Along the Canal')).toBe(true);
     expect(window.localStorage.getItem(STORAGE_KEY)).toContain('Lantern Walk Along the Canal');
 
-    // 2. Open Local Reflection Drawer and start streaming
+    // 2. Open AI Reflection Drawer and start streaming
     fireEvent.click(screen.getByTestId('swash-reflect-open-btn'));
     fireEvent.change(screen.getByTestId('swash-reflection-focus'), {
       target: { value: 'Keep my draft safe' },
@@ -510,7 +590,7 @@ describe('SwashbucklerDiary UI integration, <nimi-model-pill> placement & transi
       ok: true,
       scope: {
         signal: scopeController.signal,
-        client: { ai: { text: { streamTurn: vi.fn().mockResolvedValue(mockStream) } } },
+        client: { aiConfig: localAIConfig, ai: { text: { streamTurn: vi.fn().mockResolvedValue(mockStream) } } },
       },
     });
 

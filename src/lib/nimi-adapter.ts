@@ -1,34 +1,20 @@
 import {
   getNimiShell,
   isNimiConnectionRequiredResult,
-  isNimiSlotReady,
   requireNimiRuntime,
   waitForNimiShell,
   type NimiShellElement,
-  type NimiShellSlotState,
 } from '@nimiplatform/app-shell';
 import type {
   NimiLocalAppTextMessage,
   NimiLocalAppTextTurnEvent,
 } from '@nimiplatform/sdk/app';
+import type { Locale } from './types';
 
-/**
- * Declared in nimi.app.yaml with `local_only: true` (`allowed_routes: [local]`)
- * so personal diary entries never leave the user's PC for a cloud LLM.
- */
 export const SLOT_REFLECTOR = 'reflector';
 
-const LOCAL_CONFIGURED_POSTURES = new Set(['local-configured']);
-
-export function isLocalReflectorSlotReady(
-  slot: NimiShellSlotState | null | undefined,
-): boolean {
-  if (!slot) return false;
-  if (isNimiSlotReady(slot)) return true;
-  return LOCAL_CONFIGURED_POSTURES.has(slot.posture);
-}
-
 export interface StreamLocalReflectionOptions {
+  locale: Locale;
   feature: string;
   messages: readonly NimiLocalAppTextMessage[];
   signal?: AbortSignal;
@@ -41,11 +27,6 @@ export type StreamLocalReflectionResult =
   | { status: 'connection-required' }
   | { status: 'failed'; message: string; text: string };
 
-/**
- * Streams an on-demand Local Reflection Companion turn strictly through Nimi Runtime's
- * local-only `reflector` slot. Never prompts on cold load; cancels cleanly on caller
- * abort or `scope.signal` abort.
- */
 export async function streamLocalReflectionTurn(
   options: StreamLocalReflectionOptions,
 ): Promise<StreamLocalReflectionResult> {
@@ -61,31 +42,55 @@ export async function streamLocalReflectionTurn(
   }
 
   const { scope } = runtime;
-  if (options.signal?.aborted || scope.signal.aborted) {
-    return { status: 'canceled', text: '' };
-  }
+  const aborted = () => options.signal?.aborted || scope.signal.aborted;
+  if (aborted()) return { status: 'canceled', text: '' };
 
   let fullText = '';
-  let aborted = false;
-
-  const stream = await scope.client.ai.text.streamTurn({
-    selection: { slotId: SLOT_REFLECTOR },
-    messages: options.messages,
-    temperature: 0.55,
-    maxTokens: 900,
-  });
-
-  const cancelStream = () => {
-    aborted = true;
-    void stream.cancel().catch(() => {});
-  };
-
-  options.signal?.addEventListener('abort', cancelStream, { once: true });
-  scope.signal.addEventListener('abort', cancelStream, { once: true });
-
+  let cancelStream: (() => void) | undefined;
   try {
+    const { revision, effectiveSelections } = await scope.client.aiConfig.get({ slotId: SLOT_REFLECTOR });
+    if (aborted()) return { status: 'canceled', text: '' };
+
+    const selection = effectiveSelections.find((item) => item.capabilityContract === 'text.generate');
+    const resource = selection?.resource;
+    const unavailable = options.locale === 'zh'
+      ? '请在 Nimi Center 选择可用的文本模型。'
+      : 'Choose a ready text model in Nimi Center.';
+    if (
+      !revision ||
+      selection?.state !== 'ready' ||
+      (resource?.oneofKind !== 'local' && resource?.oneofKind !== 'cloud')
+    ) {
+      return { status: 'failed', message: unavailable, text: '' };
+    }
+    if (resource.oneofKind === 'cloud') {
+      const { provider, label } = resource.cloud.connector;
+      const { modelId } = resource.cloud.target.target;
+      const question = options.locale === 'zh'
+        ? `是否将所选日记的摘录、标题、日期时间、心情、天气、地点、标签及补充问题发送给云端模型？\n${provider} (${label}) · ${modelId}`
+        : `Send the selected diary excerpts, titles, dates, times, moods, weather, locations, tags and any question to this cloud model?\n${provider} (${label}) · ${modelId}`;
+      if (!window.confirm(question) || aborted()) return { status: 'canceled', text: '' };
+    }
+
+    const stream = await scope.client.ai.text.streamTurn({
+      selection: { slotId: SLOT_REFLECTOR, expectedRevision: revision },
+      ...(resource.oneofKind === 'local' && { routePolicy: 'local-only' as const }),
+      messages: options.messages,
+      temperature: 0.55,
+      maxTokens: 900,
+    });
+    cancelStream = () => {
+      void stream.cancel().catch(() => {});
+    };
+    if (aborted()) {
+      cancelStream();
+      return { status: 'canceled', text: '' };
+    }
+    options.signal?.addEventListener('abort', cancelStream, { once: true });
+    scope.signal.addEventListener('abort', cancelStream, { once: true });
+
     for await (const event of stream as AsyncIterable<NimiLocalAppTextTurnEvent>) {
-      if (aborted || options.signal?.aborted || scope.signal.aborted) {
+      if (aborted()) {
         return { status: 'canceled', text: fullText };
       }
       if (event.type === 'delta' && event.text) {
@@ -95,7 +100,7 @@ export async function streamLocalReflectionTurn(
         const hint = event.actionHint ? ` (${event.actionHint})` : '';
         return {
           status: 'failed',
-          message: `${event.reasonCode || 'Local reflection generation failed'}${hint}`,
+          message: `${event.reasonCode || 'Reflection generation failed'}${hint}`,
           text: fullText,
         };
       } else if (event.type === 'completed') {
@@ -103,11 +108,11 @@ export async function streamLocalReflectionTurn(
       }
     }
 
-    return aborted
+    return aborted()
       ? { status: 'canceled', text: fullText }
       : { status: 'completed', text: fullText };
   } catch (error) {
-    if (aborted || options.signal?.aborted || scope.signal.aborted) {
+    if (aborted()) {
       return { status: 'canceled', text: fullText };
     }
     return {
@@ -116,8 +121,10 @@ export async function streamLocalReflectionTurn(
       text: fullText,
     };
   } finally {
-    options.signal?.removeEventListener('abort', cancelStream);
-    scope.signal.removeEventListener('abort', cancelStream);
+    if (cancelStream) {
+      options.signal?.removeEventListener('abort', cancelStream);
+      scope.signal.removeEventListener('abort', cancelStream);
+    }
   }
 }
 

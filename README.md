@@ -18,7 +18,7 @@ A warm, minimalist, strictly privacy-first local life diary adapted from [Yu-Cor
 - **Calendar & Mood Heatmap**: Interactive monthly calendar plus a 12-week toggleable **Activity / Mood Heatmap** — click any day to browse or write an entry for that date.
 - **On This Day / History Flashback**: Automatically surfaces memories from past years on the current month & day, plus a date picker and random memory capsule.
 - **JSON & Markdown Local Backup**: Export full JSON backups or formatted Markdown anthologies; import JSON (merge or replace) or `.md` files offline.
-- **Strictly On-Device Local Reflection (`local_only: true`)**: On-demand Nimi AI Reflection Companion (`reflector` slot with `local_only: true` and `allowed_routes: [local]`) for gentle journaling prompts, weekly mood & gratitude synthesis, and emotional pattern reflections — diary entries never leave your PC for cloud LLMs.
+- **AI Reflection** uses the existing `reflector` slot in Nimi Center. A local selection stays local. Each cloud request needs confirmation before sending selected diary excerpts and any focus question.
 - **Bilingual EN / 中文 UI** and **Warm Paper Light / Quiet Ink Night** themes (`surface_tone: auto`).
 
 ## Development

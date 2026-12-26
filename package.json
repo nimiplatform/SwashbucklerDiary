@@ -4,7 +4,7 @@
   "license": "AGPL-3.0-or-later",
   "private": true,
   "type": "module",
-  "description": "Privacy-first local life diary with Markdown journaling, mood & weather tracking, calendar heatmap, On This Day flashbacks, local JSON/Markdown backups, and strictly on-device Nimi AI reflections.",
+  "description": "Privacy-first local life diary with Markdown journaling, mood & weather tracking, calendar heatmap, On This Day flashbacks, local JSON/Markdown backups, and optional local or cloud AI reflections.",
   "packageManager": "pnpm@10.34.9",
   "engines": {
     "node": ">=24.0.0 <25.0.0",
