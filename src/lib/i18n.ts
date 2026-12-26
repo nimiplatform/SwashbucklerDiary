@@ -227,7 +227,7 @@ export const COPY: Record<Locale, CopyBundle> = {
       editTitle: 'Edit Diary Entry',
       titlePlaceholder: 'Entry title (optional)...',
       contentPlaceholder:
-        'Write freely in Markdown... Headings, quotes, checklists, and quiet thoughts stay on your device.',
+        'Write freely in Markdown... Your entries are saved in this browser.',
       dateLabel: 'Date',
       timeLabel: 'Time',
       moodLabel: 'Mood',
